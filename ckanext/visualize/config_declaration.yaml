@@ -1,0 +1,21 @@
+version: 1
+groups:
+  - annotation: ckanext-visualize
+    options:
+      - key: ckan.upload.chart_icons.types
+        type: list
+        default: image
+        description: File types allowed to upload as a chart icon.
+
+      - key: ckan.upload.chart_icons.mimetypes
+        type: list
+        default: image/png image/jpeg
+        description: |
+          File MIME types allowed to upload as a chart icon. SVG is left out
+          on purpose, because an SVG file can contain scripts.
+
+      - key: ckan.files.default_storages.chart_icons
+        default: chart_icons
+        description: |
+          Name of the storage for chart icons, on CKAN 2.12 and later. Without a
+          storage with this name, the icons are stored under ckan.storage_path.

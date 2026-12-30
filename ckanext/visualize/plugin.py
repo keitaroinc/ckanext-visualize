@@ -19,6 +19,7 @@ ignore_empty = plugins.toolkit.get_validator('ignore_empty')
 unicode_safe = plugins.toolkit.get_validator('unicode_safe')
 
 
+@toolkit.blanket.config_declarations
 class VisualizePlugin(plugins.SingletonPlugin):
     plugins.implements(plugins.IConfigurer)
     plugins.implements(plugins.IResourceView, inherit=True)

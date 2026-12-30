@@ -24,6 +24,7 @@ https://opensource.org/licenses/MIT.
 {% block primary_content_inner %}
 <form method="post" action="{{ action_url }}" enctype="multipart/form-data" novalidate>
   {{ h.csrf_input() }}
+  {{ form.errors(error_summary) }}
   <h5 for="color-pallete">Chart Colors:</h5>
   <div class="card panel-colors">
     <div class="card-body">
