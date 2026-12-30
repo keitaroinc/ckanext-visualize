@@ -23,6 +23,7 @@ https://opensource.org/licenses/MIT.
 
 {% block primary_content_inner %}
 <form method="post" action="{{ action_url }}" enctype="multipart/form-data" novalidate>
+  {{ h.csrf_input() }}
   <h5 for="color-pallete">Chart Colors:</h5>
   <div class="panel panel-default panel-colors">
     <div class="panel-body">
