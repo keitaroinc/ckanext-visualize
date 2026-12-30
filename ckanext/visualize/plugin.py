@@ -16,6 +16,7 @@ from ckanext.visualize.views.admin_visualize import admin_visualize
 
 ignore_missing = plugins.toolkit.get_validator('ignore_missing')
 ignore_empty = plugins.toolkit.get_validator('ignore_empty')
+unicode_safe = plugins.toolkit.get_validator('unicode_safe')
 
 
 class VisualizePlugin(plugins.SingletonPlugin):
@@ -33,10 +34,10 @@ class VisualizePlugin(plugins.SingletonPlugin):
 
     def update_config_schema(self, schema):
         schema.update({
-            'visualize_colors': [ignore_missing, str],
-            'bar_chart_icon': [ignore_missing, str],
-            'line_chart_icon': [ignore_missing, str],
-            'point_chart_icon': [ignore_missing, str]
+            'visualize_colors': [ignore_missing, unicode_safe],
+            'bar_chart_icon': [ignore_missing, unicode_safe],
+            'line_chart_icon': [ignore_missing, unicode_safe],
+            'point_chart_icon': [ignore_missing, unicode_safe]
         })
 
         return schema

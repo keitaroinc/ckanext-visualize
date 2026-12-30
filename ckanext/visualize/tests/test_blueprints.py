@@ -6,10 +6,16 @@ that can be found in the LICENSE file or at
 https://opensource.org/licenses/MIT.
 """
 
+import json
+
 import pytest
 
+from ckan.model.system_info import get_system_info
 from ckan.tests import helpers, factories
 from ckan.plugins.toolkit import url_for
+
+from ckanext.visualize.default_color_palette import DEFAULT_COLORS
+from ckanext.visualize.helpers import get_color_palette
 
 
 def sysadmin_headers():
@@ -144,12 +150,24 @@ class TestAdminController(object):
 
         assert 302 == response.status_code
 
-    @pytest.mark.xfail(raises=TypeError, strict=True,
-                       reason='Reset fails on CKAN 2.10+: str is not a valid validator')
     def test_visualize_data_endpoint_reset(self, app):
+        helpers.call_action('config_option_update',
+                            visualize_colors='[{"color_1": "#123456"}]',
+                            bar_chart_icon='http://example.com/bar.png',
+                            line_chart_icon='http://example.com/line.png',
+                            point_chart_icon='http://example.com/point.png')
+        assert get_color_palette() == ['#123456']
+
         headers = sysadmin_headers()
         url_no_params = url_for(u'admin_visualize.visualize_data')
         url_with_params = url_no_params + '?reset=true'
         response = app.post(url=url_with_params, headers=headers, follow_redirects=False)
 
         assert 302 == response.status_code
+        assert get_color_palette() == DEFAULT_COLORS
+        # In the database, so that they are still there after a restart
+        assert json.loads(get_system_info('visualize_colors')) == [
+            {'color_%s' % number: color} for number, color in enumerate(DEFAULT_COLORS, 1)]
+        assert get_system_info('bar_chart_icon') == '/base/images/Bar-symbol.png'
+        assert get_system_info('line_chart_icon') == '/base/images/Line-symbol.png'
+        assert get_system_info('point_chart_icon') == '/base/images/Point-symbol.png'
