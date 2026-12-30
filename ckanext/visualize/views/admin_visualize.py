@@ -82,6 +82,7 @@ def visualize_data():
             'line_chart_icon': line_image_url,
             'point_chart_icon': point_image_url,
         }
+        get_action('config_option_update')({}, data_dict)
         h.flash_success(_('Successfully updated.'))
         return redirect_to('admin_visualize.visualize_data')
     elif request.method == 'POST' and request.args.get('reset') == 'true':
@@ -126,19 +127,19 @@ def visualize_data():
 
 
 def _upload_chart_icon(chart_type, data):
-    if '{0}_chart_upload'.format(chart_type) in data:
-        image_upload = data.get('{0}_chart_upload'.format(chart_type))
+    image_upload = data.get('{0}_chart_upload'.format(chart_type))
 
-        if isinstance(image_upload, FlaskFileStorage):
-            upload = uploader.get_uploader(
-                'chart_icons', data.get('{0}_chart'.format(chart_type)))
-            upload.update_data_dict(
-                data, '{0}_chart'.format(chart_type), '{0}_chart_upload'.format(chart_type),
-                '{0}_chart_clear_upload'.format(chart_type))
-            upload.upload(uploader.get_max_image_size())
-            return upload.filename
-        else:
-            return data.get('{0}_chart'.format(chart_type))
+    # Browsers always send the file field, without a filename if no file was chosen
+    if isinstance(image_upload, FlaskFileStorage) and image_upload.filename:
+        upload = uploader.get_uploader(
+            'chart_icons', data.get('{0}_chart'.format(chart_type)))
+        upload.update_data_dict(
+            data, '{0}_chart'.format(chart_type), '{0}_chart_upload'.format(chart_type),
+            '{0}_chart_clear_upload'.format(chart_type))
+        upload.upload(uploader.get_max_image_size())
+        return upload.filename
+
+    return data.get('{0}_chart'.format(chart_type))
 
 
 admin_visualize.add_url_rule(u'/visualize_data',

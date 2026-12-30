@@ -23,6 +23,26 @@ def sysadmin_headers():
     return {'Authorization': factories.SysadminWithToken()['token']}
 
 
+def save(app, fields):
+    """ Saves the admin form the way a browser sends it.
+
+    All fields of the page are in the request, also the empty ones. A file field
+    without a chosen file has an empty filename, which the test client can't send. """
+    names = ['%s_chart' % kind for kind in ('bar', 'line', 'point')]
+    values = dict(dict.fromkeys(names, ''), **fields)
+    values['save'] = ''
+    part = '--boundary\r\nContent-Disposition: form-data; name="%s"'
+    lines = [(part + '\r\n\r\n%s\r\n') % item for item in values.items()]
+    lines += [(part + '; filename=""\r\nContent-Type: application/octet-stream\r\n\r\n\r\n')
+              % (name + '_upload') for name in names]
+    response = app.post(url_for('admin_visualize.visualize_data'), headers=sysadmin_headers(),
+                        data=''.join(lines) + '--boundary--\r\n',
+                        content_type='multipart/form-data; boundary=boundary',
+                        follow_redirects=False)
+
+    assert response.status_code == 302
+
+
 @pytest.mark.usefixtures('with_plugins', 'clean_db')
 class TestVisualizeDataController(object):
 
@@ -114,29 +134,31 @@ class TestAdminController(object):
 
         assert 'Visualize' in response.body
 
-    def test_visualize_data_endpoint_post(self, app):
-        headers = sysadmin_headers()
-        url = url_for(u'admin_visualize.visualize_data')
-        params = {
-            'save': True,
-            'color_1': '#332288',
-            'color_2': '#117733',
-        }
-        response = app.post(url=url, headers=headers, params=params, follow_redirects=False)
+    def test_save_stores_the_colors(self, app):
+        # More than 9, because color_10 must come after color_2
+        colors = ['#0000%02d' % number for number in range(1, 12)]
+        save(app, {'color_%s' % number: color for number, color in enumerate(colors, 1)})
 
-        assert 302 == response.status_code
+        assert get_color_palette() == colors
+        # In the database, so that they are still there after a restart
+        assert json.loads(get_system_info('visualize_colors')) == [
+            {'color_%s' % number: color} for number, color in enumerate(colors, 1)]
 
-    def test_visualize_data_endpoint_post_icon_url(self, app):
-        headers = sysadmin_headers()
-        url = url_for(u'admin_visualize.visualize_data')
-        params = {
-            'save': True,
-            'bar_chart_upload': 'http://example.com/image.png'
-        }
-        response = app.post(url=url, headers=headers,
-                            params=params, follow_redirects=False)
+    def test_save_stores_the_icons(self, app):
+        save(app, {'color_1': '#332288',
+                   'bar_chart': 'http://example.com/bar.png',
+                   'line_chart': '/base/images/Point-symbol.png'})
 
-        assert 302 == response.status_code
+        assert get_system_info('bar_chart_icon') == 'http://example.com/bar.png'
+        assert get_system_info('line_chart_icon') == '/base/images/Point-symbol.png'
+        assert get_system_info('point_chart_icon') == '/base/images/Point-symbol.png'
+
+    def test_save_keeps_the_icons_that_are_not_changed(self, app):
+        save(app, {'color_1': '#332288', 'bar_chart': 'http://example.com/bar.png'})
+        save(app, {'color_1': '#117733'})
+
+        assert get_color_palette() == ['#117733']
+        assert get_system_info('bar_chart_icon') == 'http://example.com/bar.png'
 
     def test_visualize_data_endpoint_post_icon_upload(self, app):
         headers = sysadmin_headers()
