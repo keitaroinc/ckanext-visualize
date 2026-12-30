@@ -9,7 +9,6 @@ https://opensource.org/licenses/MIT.
 """
 
 import json
-import cgi
 from natsort import natsorted
 
 from werkzeug.datastructures import FileStorage as FlaskFileStorage
@@ -28,8 +27,6 @@ from ckan.plugins.toolkit import (
 import ckan.lib.navl.dictization_functions as dict_fns
 
 from ckanext.visualize.default_color_palette import DEFAULT_COLORS
-
-ALLOWED_UPLOAD_TYPES = (cgi.FieldStorage, FlaskFileStorage)
 
 tuplize_dict = logic.tuplize_dict
 clean_dict = logic.clean_dict
@@ -87,7 +84,7 @@ def visualize_data():
         }
         h.flash_success(_('Successfully updated.'))
         return redirect_to('admin_visualize.visualize_data')
-    elif request.method == 'POST' and dict(request.params).get('reset') == 'true':
+    elif request.method == 'POST' and request.args.get('reset') == 'true':
         visualize_colors = []
         for i, default_color in enumerate(DEFAULT_COLORS):
             color = {}
@@ -132,7 +129,7 @@ def _upload_chart_icon(chart_type, data):
     if '{0}_chart_upload'.format(chart_type) in data:
         image_upload = data.get('{0}_chart_upload'.format(chart_type))
 
-        if isinstance(image_upload, ALLOWED_UPLOAD_TYPES):
+        if isinstance(image_upload, FlaskFileStorage):
             upload = uploader.get_uploader(
                 'chart_icons', data.get('{0}_chart'.format(chart_type)))
             upload.update_data_dict(

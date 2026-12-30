@@ -33,8 +33,7 @@ def visualize_data():
     :returns: HTML content
     :rtype: string """
 
-    query_params = dict(request.params)
-    resource_id = query_params.get('resource_id')
+    resource_id = request.args.get('resource_id')
     extra_vars = {
         'resource': {
             'id': resource_id
