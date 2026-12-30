@@ -14,7 +14,20 @@ Compatibility with core CKAN versions:
 
 | CKAN version    | Compatible?   |
 | --------------- | ------------- |
-| 2.9             | yes   |
+| 2.12            | yes, with the classic and the Midnight Blue theme |
+| 2.11            | yes           |
+| 2.10            | yes, but not with its optional Bootstrap 3 theme (`public-bs3` and `templates-bs3`) |
+| 2.9             | no, use version 1.0.0 |
+
+The extension also needs:
+
+* **The DataStore**, with the `datastore` plugin enabled. Charts are only available for
+  resources whose data is in the DataStore. To load files into it automatically, use for
+  example [XLoader](https://github.com/ckan/ckanext-xloader) or
+  [DataPusher](https://github.com/ckan/datapusher).
+* **natsort**, a Python package that is installed together with the extension.
+
+No other CKAN extensions are needed.
 
 
 ## Features
@@ -67,30 +80,32 @@ Compatibility with core CKAN versions:
 
 ## Installation
 
-.. Add any additional install steps to the list below.
-   For example installing any non-Python dependencies or adding any required
-   config settings.
-
 To install ckanext-visualize:
 
-1. Activate your CKAN virtual environment, for example:
+1. Set up the [DataStore](https://docs.ckan.org/en/latest/maintaining/datastore.html),
+   if your site doesn't have it yet.
+
+2. Activate your CKAN virtual environment, for example:
 
     
     ```. /usr/lib/ckan/default/bin/activate```
 
-2. Install the ckanext-visualize Python package into your virtual environment:
+3. Install the ckanext-visualize Python package into your virtual environment:
 
     
-    ```pip install ckanext-visualize```
+    ```pip install "ckanext-visualize>=2.0.0"```
 
-3. Add `visualize` to the `ckan.plugins` setting in your CKAN
+4. Add `visualize` to the `ckan.plugins` setting in your CKAN
    config file (by default the config file is located at
-   `/etc/ckan/default/production.ini`).
+   `/etc/ckan/default/ckan.ini`). `datastore` must be there too, for example:
 
-4. Restart CKAN. For example if you've deployed CKAN with Apache on Ubuntu:
+
+    ```ckan.plugins = datastore visualize```
+
+5. Restart CKAN. For example if you've deployed CKAN with uWSGI and Supervisor:
 
     
-    ```sudo service apache2 reload```
+    ```sudo supervisorctl restart ckan-uwsgi:*```
 
 
 ## Development Installation
@@ -100,7 +115,7 @@ do:
 
     git clone https://github.com/keitaroinc/ckanext-visualize.git
     cd ckanext-visualize
-    python setup.py develop
+    pip install -e .
     pip install -r requirements.txt
     pip install -r dev-requirements.txt
 
@@ -115,6 +130,10 @@ To run the tests and produce a coverage report, first make sure you have
 `pytest-cov` installed in your virtualenv (`pip install pytest-cov`) then run:
 
     pytest --ckan-ini=test.ini  --cov=ckanext.visualize
+
+The JavaScript tests only need Node.js (tested with version 22), no npm packages:
+
+    node --test ckanext/visualize/tests/js/visualize-data.test.js
 
 
 ## Chart icons
@@ -141,7 +160,7 @@ The illustration that is used is a modified version based on the open-source ill
   [3]: https://gitter.im/keitaroinc/ckan?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge
   [Pypi]: https://img.shields.io/pypi/v/ckanext-visualize
   [4]: https://pypi.org/project/ckanext-visualize
-  [Python]: https://img.shields.io/badge/python-3.8-blue
+  [Python]: https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.14-blue
   [5]: https://www.python.org
-  [CKAN]: https://img.shields.io/badge/ckan-2.9-red
+  [CKAN]: https://img.shields.io/badge/ckan-2.10%20%7C%202.11%20%7C%202.12-red
   [6]: https://www.ckan.org
