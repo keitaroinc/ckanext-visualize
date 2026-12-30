@@ -190,39 +190,39 @@ https://opensource.org/licenses/MIT.
 /* Admin Panel Visualize */
 
 .panel-icon {
-  display: flex;
-  flex-direction: column;
+  margin-bottom: 20px;
 }
 
-.panel-icon .panel-body {
-  padding: 2rem;
+.panel-icon .card-body {
+  padding: 20px;
 }
 
-.panel-icon .panel-footer {
+.panel-icon .card-footer {
+  padding: 8px 5px;
   display: flex;
   justify-content: center;
 }
 
-.panel-icon .panel-footer .form-group {
+.panel-icon .card-footer .form-group {
   margin: 0;
 }
 
-.panel-icon .panel-footer .control-label {
+.panel-icon .card-footer .form-label {
   display: none;
 }
 
 .img-icon {
-  height: 15rem;
+  height: 150px;
   object-fit: contain;
   border-radius: 4px;
 }
 
 .panel-colors {
-  margin-bottom: 3rem;
+  margin-bottom: 30px;
 }
 
-.panel-colors .panel-body {
-  padding: 1rem;
+.panel-colors .card-body {
+  padding: 10px;
 }
 
 .color-pallete {
@@ -237,7 +237,7 @@ https://opensource.org/licenses/MIT.
 
 .color-pallete .color-input {
   display: flex;
-  margin: 0.5rem;
+  margin: 5px;
 }
 
 .color-pallete .color-input .fa {
@@ -247,11 +247,7 @@ https://opensource.org/licenses/MIT.
 .color-pallete .color-input .form-group {
   margin: 0;
   padding: 0;
-  min-width: 11.1rem;
-}
-
-.form-horizontal .control-label {
-  margin-bottom: 5px;
+  min-width: 111px;
 }
 
 input[type='color']::-webkit-color-swatch-wrapper {
@@ -262,7 +258,7 @@ input[type='color']::-webkit-color-swatch {
   border: none;
 }
 
-.form-group.item-color .control-label {
+.form-group.item-color .form-label {
   display: none;
 }
 
@@ -273,6 +269,7 @@ input[type='color']::-webkit-color-swatch {
 }
 
 .form-group.item-color input[type='color'] {
+  height: 34px;
   margin: 0;
   padding: 0;
   border: transparent;

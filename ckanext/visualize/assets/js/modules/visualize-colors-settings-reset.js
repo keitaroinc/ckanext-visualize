@@ -25,12 +25,12 @@ ckan.module('visualize-colors-settings-reset', function($) {
       var inputGroup = [
         '<div class="color-input">',
         '<div class="form-group item-color">',
-        '<label class="control-label" for="color_$id$">Color #$id$</label>',
+        '<label class="form-label" for="color_$id$">Color #$id$</label>',
         '<div class="controls">',
         '<input id="color_$id$" type="color" name="color_$id$" value="$color$" placeholder="" class="form-control">',
         '</div>',
         '</div>',
-        '<button class="btn btn-sm btn-default color-remove" type="button">',
+        '<button class="btn btn-sm btn-light border color-remove" type="button">',
         '<i class="fa fa-times"></i>',
         '</button>',
         '</div>'

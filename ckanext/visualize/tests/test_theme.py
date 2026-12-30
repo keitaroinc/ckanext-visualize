@@ -10,12 +10,34 @@ from bs4 import BeautifulSoup
 import ckanext.visualize
 from ckan.plugins import toolkit
 from ckan.tests import factories, helpers
+from ckanext.visualize.tests.test_blueprints import sysadmin_headers
 
 CKAN = os.path.dirname(ckan.__file__)
 EXTENSION = os.path.dirname(ckanext.visualize.__file__)
 # Midnight Blue is new in CKAN 2.12
 THEMES = [theme for theme in ('public', 'public-midnight-blue')
           if os.path.isdir(os.path.join(CKAN, theme))]
+
+
+# CKAN 2.10 and later have Bootstrap 5, where these have no style
+BOOTSTRAP_3 = {'panel', 'panel-default', 'panel-heading', 'panel-body', 'panel-footer',
+               'img-responsive', 'center-block', 'hidden', 'btn-default', 'control-label',
+               'pull-left', 'pull-right'}
+
+
+def assert_bootstrap_5(part):
+    used = {name for tag in part.find_all(class_=True) for name in tag['class']}
+
+    assert 'card-body' in used
+    assert sorted(used & BOOTSTRAP_3) == []
+
+
+def resource_with_data():
+    dataset = factories.Dataset()
+    resource = factories.Resource(package_id=dataset['id'])
+    helpers.call_action('datastore_create', resource_id=resource['id'], force=True,
+                        fields=[{'id': 'Age', 'type': 'numeric'}], records=[{'Age': 35}])
+    return resource
 
 
 def theme_css(theme, path):
@@ -44,7 +66,7 @@ def test_icons_exist(theme):
     icons = used_icons()
 
     # One from each way to name an icon, so that the search itself is tested
-    assert {'calculator', 'arrow-left'} <= icons
+    assert {'calculator', 'chart-bar'} <= icons
     assert [icon for icon in sorted(icons)
             if not re.search(r'\.fa-%s(?![a-z0-9-])' % icon, css)] == []
 
@@ -59,10 +81,7 @@ class TestViewerPage(object):
 
     @pytest.fixture
     def page(self, app):
-        dataset = factories.Dataset()
-        resource = factories.Resource(package_id=dataset['id'])
-        helpers.call_action('datastore_create', resource_id=resource['id'], force=True,
-                            fields=[{'id': 'Age', 'type': 'numeric'}], records=[{'Age': 35}])
+        resource = resource_with_data()
         url = toolkit.url_for('visualize.visualize_data', resource_id=resource['id'])
         return BeautifulSoup(app.get(url).body, 'html.parser')
 
@@ -80,11 +99,61 @@ class TestViewerPage(object):
         assert [link for link in links if app.get(link).status_code != 200] == []
 
     def test_no_classes_of_bootstrap_3(self, page):
-        """ CKAN 2.10 and later have Bootstrap 5, where these have no style. """
-        old = {'panel', 'panel-default', 'panel-heading', 'panel-body', 'panel-footer',
-               'img-responsive', 'hidden', 'btn-default', 'pull-left', 'pull-right'}
-        wrapper = page.select_one('.visualize-wrapper')
-        used = {name for tag in wrapper.find_all(class_=True) for name in tag['class']}
+        assert_bootstrap_5(page.select_one('.visualize-wrapper'))
 
-        assert 'card' in used
-        assert sorted(used & old) == []
+
+@pytest.mark.usefixtures('with_plugins', 'clean_db')
+class TestAdminPage(object):
+
+    @pytest.fixture
+    def form(self, app):
+        url = toolkit.url_for('admin_visualize.visualize_data')
+        response = app.get(url, headers=sysadmin_headers())
+        return BeautifulSoup(response.body, 'html.parser').find(
+            'form', enctype='multipart/form-data')
+
+    def test_no_classes_of_bootstrap_3(self, form):
+        assert_bootstrap_5(form)
+
+    @pytest.mark.parametrize('script', ['add', 'remove', 'reset'])
+    def test_scripts_use_the_label_class_of_the_page(self, form, script):
+        """ The scripts add colors, and number the labels again when one is removed. """
+        path = 'assets/js/modules/visualize-colors-settings-%s.js' % script
+        with open(os.path.join(EXTENSION, path)) as f:
+            names = re.findall(r"[a-z]+-label", f.read())
+        labels = form.select('.color-input label')
+
+        assert names and labels
+        assert all(label['class'] == names for label in labels)
+
+
+@pytest.mark.usefixtures('with_plugins', 'clean_db')
+class TestAddViewPage(object):
+
+    @pytest.fixture
+    def add_page(self, app):
+        def get(view_type):
+            resource = resource_with_data()
+            url = '/dataset/%s/resource/%s/new_view?view_type=%s' % (
+                resource['package_id'], resource['id'], view_type)
+            return BeautifulSoup(app.get(url, headers=sysadmin_headers()).body, 'html.parser')
+        return get
+
+    def test_preview_is_always_shown_for_a_chart(self, add_page):
+        page = add_page('visualize')
+
+        assert len(page.select('.view-preview-container .visualize-wrapper')) == 1
+
+    def test_no_preview_for_other_views(self, add_page):
+        page = add_page('text_view')
+
+        assert page.select_one('button[name=save]')
+        assert page.select('.view-preview-container') == []
+
+    def test_buttons_are_those_of_ckan(self, add_page):
+        """ Our template must not be a copy, since CKAN's own one changes. """
+        with open(os.path.join(CKAN, 'templates', 'package', 'view_edit_base.html')) as f:
+            expected = re.search(r'class="(btn [\w-]+)"', f.read()).group(1)
+        button = add_page('visualize').select_one('a.btn .fa-eye').find_parent('a')
+
+        assert ' '.join(button['class']) == expected
