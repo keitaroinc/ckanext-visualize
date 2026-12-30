@@ -78,3 +78,13 @@ class TestViewerPage(object):
 
         assert links
         assert [link for link in links if app.get(link).status_code != 200] == []
+
+    def test_no_classes_of_bootstrap_3(self, page):
+        """ CKAN 2.10 and later have Bootstrap 5, where these have no style. """
+        old = {'panel', 'panel-default', 'panel-heading', 'panel-body', 'panel-footer',
+               'img-responsive', 'hidden', 'btn-default', 'pull-left', 'pull-right'}
+        wrapper = page.select_one('.visualize-wrapper')
+        used = {name for tag in wrapper.find_all(class_=True) for name in tag['class']}
+
+        assert 'card' in used
+        assert sorted(used & old) == []

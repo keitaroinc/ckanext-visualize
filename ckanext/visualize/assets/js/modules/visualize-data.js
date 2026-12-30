@@ -179,6 +179,9 @@ ckan.module('visualize-data', function($) {
       chartOptions.legend.display = false;
     }
 
+    // The size comes from .chart-container in the CSS
+    chartOptions.maintainAspectRatio = false;
+
     chart = new Chart(ctx, {
       type: currentChartType,
       data: chartData,

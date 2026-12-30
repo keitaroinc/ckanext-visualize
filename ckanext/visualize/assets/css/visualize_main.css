@@ -8,28 +8,33 @@ https://opensource.org/licenses/MIT.
 
 /* Visualize CSS */
 .visualize-wrapper {
-  margin-top: 1rem;
+  margin-top: 10px;
 }
 
-.panel-visualize .panel-heading,
-.panel-visualize .panel-body {
-  padding: 2rem;
+.panel-visualize > .card-header {
+  padding: 20px 20px 10px;
+  background-color: #f5f5f5;
 }
 
-.panel-visualize .panel-footer {
-  box-shadow: none;
+.panel-visualize .card-header .card {
+  flex-grow: 1;
+  min-width: 0;
+  margin-bottom: 25px;
+}
+
+.panel-visualize .card-body {
+  padding: 20px;
+}
+
+.panel-visualize .card-footer {
   background-color: #fafafa;
-  margin-top: auto;
 }
 
-.desc-footer {
-  background-color: #fafafa;
-  padding: 1px 0;
-  border: none;
-}
-
-.panel-visualize .img-responsive {
-  margin: auto;
+.panel-visualize .card-header .card-body {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
 }
 
 .mb-0 {
@@ -44,50 +49,23 @@ https://opensource.org/licenses/MIT.
   flex-wrap: wrap;
 }
 
-.panel-visualize .row-flex,
-.panel-visualize .panel-wrap-flex {
-  flex-wrap: wrap;
-}
-
-.panel-visualize .panel-wrap-flex {
-  flex-grow: 1;
-}
-
-.panel-wrap-flex .panel-body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.panel-wrap-flex .panel-body-h-100 {
-  height: 100%;
-}
-
-.panel-wrap-flex .panel {
-  flex-direction: column;
-  flex-grow: 1;
-}
-
-_:-ms-fullscreen,
-:root .overflow-auto-ie {
-  overflow-x: auto;
-}
-
 .mw-100 {
   max-width: 100%;
 }
 
 .desc-muted {
+  margin: 0;
+  font-size: inherit;
   font-weight: 400;
 }
 
-.panel-body.panel-aggregation {
-  padding: 1.35rem;
-}
-
+/* The chart fills this box: half as high as wide, but not too flat on phones */
 .chart-container {
-  padding: 1rem;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2;
+  min-height: 300px;
+  padding: 10px;
 }
 
 .chart-unsupported {
@@ -95,17 +73,9 @@ _:-ms-fullscreen,
   opacity: 0.9;
 }
 
-.group-items-select {}
-
-.panel-wrap-flex .group-items-select.panel-body {
-  flex-direction: row;
-  justify-content: center;
-  flex-grow: 1;
-}
-
 .axis-list {
-  padding: 1.5rem 1rem 1rem;
-  min-height: 8.5rem;
+  padding: 15px 10px 10px;
+  min-height: 85px;
   text-align: center;
   display: flex;
   flex-wrap: wrap;
@@ -115,20 +85,15 @@ _:-ms-fullscreen,
 }
 
 .list-group-item.column {
-  padding: 0.75rem;
+  padding: 7.5px;
   border: none;
   background: none;
   margin: 0;
   max-width: 100%;
 }
 
-.list-group-horizontal {
-  flex-direction: row;
-  flex-wrap: wrap;
-}
-
 .aggregation-list .badge-pill {
-  margin: 0.4rem;
+  margin: 4px;
   background-color: #757575;
 }
 
@@ -157,10 +122,10 @@ _:-ms-fullscreen,
 
 .axis-title {
   display: inline-block;
-  font-size: 1.5rem;
+  font-size: 15px;
   position: absolute;
-  top: -1.75rem;
-  padding: 0.5rem 1rem;
+  top: -17.5px;
+  padding: 5px 10px;
   background-color: #f5f5f5;
   border-radius: 4px;
   /* border: 1px dashed #aaa; */
@@ -180,7 +145,7 @@ _:-ms-fullscreen,
   border-radius: 100rem;
 }
 
-.axis-list .column-pill {
+.column-pill {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
@@ -192,8 +157,8 @@ _:-ms-fullscreen,
   cursor: grab;
 }
 
-.fa-fw {
-  padding-right: 10px;
+.visualize-wrapper .fa-fw {
+  margin-right: 5px;
 }
 
 .symbol-wrapper {
@@ -218,7 +183,8 @@ _:-ms-fullscreen,
 
 .no-chart-illustration {
   width: 600px;
-  margin: 5rem 3rem;
+  min-width: 0;
+  margin: 50px 30px;
 }
 
 /* Admin Panel Visualize */
@@ -328,7 +294,14 @@ input[type='color']::-webkit-color-swatch {
 
 @media (max-width: 576px) {}
 
-@media (max-width: 768px) {}
+@media (min-width: 768px) {
+
+  /* The four boxes are as high as the highest one */
+  .group-items-drop .row,
+  .group-items-drop .axis-list {
+    height: 100%;
+  }
+}
 
 @media (min-width: 992px) {
   .pr-0 {
@@ -371,9 +344,24 @@ input[type='color']::-webkit-color-swatch {
   .axis-list {
     flex-basis: 100%;
     max-width: 100%;
-    margin: 1rem auto;
+    margin: 0 auto 25px;
   }
 }
 
-@media (max-width: 1200px) {}
+/* Four boxes next to each other on a tablet: smaller pills, so that they fit */
+@media (min-width: 768px) and (max-width: 1200px) {
+  .panel-visualize .pr-0 {
+    padding-right: 0;
+  }
+
+  .axis-list {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+
+  .axis-list .badge-pill {
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+}
 
