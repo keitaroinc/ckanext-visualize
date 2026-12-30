@@ -28,6 +28,9 @@ jobs:
         run: |
           flake8 . --count --max-complexity=11 --max-line-length=127 --statistics
 
+      - name: JavaScript tests
+        run: node --test ckanext/visualize/tests/js/visualize-data.test.js
+
   test:
     strategy:
       matrix:

@@ -86,7 +86,7 @@ class TestVisualizeDataController(object):
         helpers.call_action('datastore_create', **data)
         response = app.get(url + '?resource_id={0}'.format(resource_id))
 
-        assert '<div class="chart-container hidden">' in \
+        assert '<div class="chart-container d-none">' in \
             response.body
 
 

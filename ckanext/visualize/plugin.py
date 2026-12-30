@@ -53,7 +53,7 @@ class VisualizePlugin(plugins.SingletonPlugin):
         return {
             'name': 'visualize',
             'title': toolkit._('Visualize data'),
-            'icon': 'bar-chart-o',
+            'icon': 'chart-bar',
             'filterable': True,
             'iframed': False,
             'schema': schema
