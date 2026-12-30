@@ -94,6 +94,14 @@ ckan.module('visualize-data', function($) {
     return String(parseFloat(num.toFixed(2)));
   }
 
+  /* A day without a time is 2025-01-01 in a date column and 2025-01-01T00:00:00
+  in a timestamp column, or 2025-01-01T00:00:00.000 from CKAN 2.12. */
+  function hasTimeOfDay(values) {
+    return values.some(function(value) {
+      return !/^\d{4}-\d{2}-\d{2}(T00:00:00(\.0+)?)?$/.test(value);
+    });
+  }
+
   function initChart(xAxisType) {
     var chartOptions = {
       scales: {
@@ -153,6 +161,10 @@ ckan.module('visualize-data', function($) {
         chartOptions.scales.xAxes = [
           {
             type: "time",
+            time: {
+              // Chart.js shows only the hour, also when the data covers several days
+              displayFormats: { hour: 'MMM D, hA' }
+            },
             ticks: {
               maxTicksLimit: 8,
               maxRotation: 0,
@@ -160,6 +172,9 @@ ckan.module('visualize-data', function($) {
             }
           }
         ]
+        if (!hasTimeOfDay(columns[currentxAxis])) {
+          chartOptions.scales.xAxes[0].time.minUnit = 'day';
+        }
         // If viewing on a phone, place less ticks on the axis:
         if ($(document).width() < 500) {
           chartOptions.scales.xAxes[0].ticks.maxTicksLimit = 4
