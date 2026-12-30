@@ -18,9 +18,9 @@ ICONS_DATA_TYPES = {
     'numeric': 'fa-calculator',
     'bool': 'fa-toggle-on',
     'date': 'fa-calendar',
-    'time': 'fa-clock-o',
+    'time': 'fa-clock',
     'timestamp': 'fa-hourglass-half',
-    'int': 'fa-file-excel-o',
+    'int': 'fa-file-excel',
     'float': 'fa-percent'
 }
 

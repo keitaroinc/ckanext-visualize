@@ -10,11 +10,6 @@ https://opensource.org/licenses/MIT.
 
 {% extends 'base.html' %}
 
-{%- block styles %}
-  {{ super() }}
-  <link href="/base/vendor/font-awesome/css/font-awesome.css" rel="stylesheet" type="text/css" />
-{% endblock %}
-
 {% block page %}
     {% snippet 'snippets/visualize_view_show.html',
         fields=fields,

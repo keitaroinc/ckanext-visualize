@@ -29,7 +29,7 @@ ckan.module('visualize-colors-settings-remove', function ($) {
     },
     normalizeInputs: function () {
       $.each(this.el.children(), function (i, inputGroup) {
-        var label = $(inputGroup).find('.control-label');
+        var label = $(inputGroup).find('.form-label');
         label.attr('for', 'color_' + (i + 1));
         label.text('Color #' + (i + 1));
 

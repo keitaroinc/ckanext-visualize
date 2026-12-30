@@ -8,24 +8,30 @@ https://opensource.org/licenses/MIT.
 
 {# Adds 'Visualize View' #}
 
+{# do not change the order, visualize-data depends on the three vendor files #}
+{% asset 'visualize/chart-bundle' %}
+{% asset 'visualize/sortable' %}
+{% asset 'visualize/backend-ckan' %}
+{% asset 'visualize/visualize-data' %}
+
 <div class="visualize-wrapper" data-module="visualize-data" data-module-resource-id="{{ resource_id }}"
   data-module-resource-view="{{ h.dump_json(resource_view) }}"
   data-module-color-palette="{{ h.dump_json(h.get_color_palette()) }}" data-module-bar-chart-icon="{{ bar_chart_icon }}"
   data-module-line-chart-icon="{{ line_chart_icon }}" data-module-point-chart-icon="{{ point_chart_icon }}">
-  <div class="panel panel-default panel-visualize">
-    <div class="panel-heading">
-      <div class="row d-flex flex-wrap">
-        <div class="col-md-3 d-flex panel-wrap-flex pr-0">
-          <div class="panel panel-default">
-            <figure class="panel-body panel-body-h-100">
+  <div class="card panel-visualize">
+    <div class="card-header">
+      <div class="row">
+        <div class="col-md-3 d-flex pr-0">
+          <div class="card">
+            <figure class="card-body mb-0">
               <img src="{{ h.url_for_static('/base/images/Chart-placeholder.png') }}" id="chart-icon"
-                class="img-responsive" alt="An icon representing visualization type" />
+                class="img-fluid" alt="An icon representing visualization type" />
             </figure>
           </div>
         </div>
-        <div class="col-md-9 d-flex panel-wrap-flex">
-          <div class="panel panel-default d-flex overflow-auto-ie">
-            <div id="all-columns" class="panel-body group-items-select">
+        <div class="col-md-9 d-flex">
+          <div class="card">
+            <div id="all-columns" class="card-body">
               {% for field in fields %}
               {% if field.type == 'text' %}
               {% set column_color = '#332288' %}
@@ -54,40 +60,40 @@ https://opensource.org/licenses/MIT.
               </div>
               {% endfor %}
             </div>
-            <div class="panel-footer">
-              <ul class="list-inline">
-                <li>
+            <div class="card-footer">
+              <ul class="list-inline mb-0">
+                <li class="list-inline-item">
                   <h5 class="text-muted desc-muted">Data Types</h5>
                 </li>
-                <li>
-                  <i class="fa fa-file-text-o fa-fw" aria-hidden="true"></i>
+                <li class="list-inline-item">
+                  <i class="fa fa-file-text fa-fw" aria-hidden="true"></i>
                   <span>Text</span>
                 </li>
-                <li>
+                <li class="list-inline-item">
                   <i class="fa fa-calculator fa-fw" aria-hidden="true"></i>
                   <span>Numeric</span>
                 </li>
-                <li>
+                <li class="list-inline-item">
                   <i class="fa fa-calendar fa-fw" aria-hidden="true"></i>
                   <span>Date</span>
                 </li>
-                <li>
-                  <i class="fa fa-clock-o fa-fw" aria-hidden="true"></i>
+                <li class="list-inline-item">
+                  <i class="fa fa-clock fa-fw" aria-hidden="true"></i>
                   <span>Time</span>
                 </li>
-                <li>
+                <li class="list-inline-item">
                   <i class="fa fa-hourglass-half fa-fw" aria-hidden="true"></i>
                   <span>Timestamp</span>
                 </li>
-                <li>
-                  <i class="fa fa-file-excel-o fa-fw" aria-hidden="true"></i>
+                <li class="list-inline-item">
+                  <i class="fa fa-file-excel fa-fw" aria-hidden="true"></i>
                   <span>Integer</span>
                 </li>
-                <li>
+                <li class="list-inline-item">
                   <i class="fa fa-percent fa-fw" aria-hidden="true"></i>
                   <span>Float</span>
                 </li>
-                <li>
+                <li class="list-inline-item">
                   <i class="fa fa-toggle-on fa-fw" aria-hidden="true"></i>
                   <span>Boolean</span>
                 </li>
@@ -100,8 +106,14 @@ https://opensource.org/licenses/MIT.
         <div class="col-md-3 pr-0">
           <div id="aggregation" class="axis-list aggregation-list">
             <small class="axis-title">{{ _('Aggregation Type') }}</small>
-            <span class="badge badge-pill">
-              <i class="fa fa-filter fa-fw" aria-hidden="true"></i><span>Count</span>
+            <span class="badge badge-pill aggregation-option {% if not resource_view.visualize_aggregation_type or resource_view.visualize_aggregation_type == 'count' %}active{% endif %}" data-aggregation="count">
+              <i class="fa fa-filter fa-fw" aria-hidden="true"></i><span>{{ _('Count') }}</span>
+            </span>
+            <span class="badge badge-pill aggregation-option {% if resource_view.visualize_aggregation_type == 'sum' %}active{% endif %}" data-aggregation="sum">
+              <i class="fa fa-plus fa-fw" aria-hidden="true"></i><span>{{ _('Sum') }}</span>
+            </span>
+            <span class="badge badge-pill aggregation-option {% if resource_view.visualize_aggregation_type == 'count_unique' %}active{% endif %}" data-aggregation="count_unique">
+              <i class="fa fa-list fa-fw" aria-hidden="true"></i><span>{{ _('Count Unique') }}</span>
             </span>
           </div>
         </div>
@@ -126,17 +138,17 @@ https://opensource.org/licenses/MIT.
         </div>
       </div>
     </div>
-    <div class="panel-body">
-      <div class="chart-container hidden">
+    <div class="card-body">
+      <div class="chart-container d-none">
         <canvas id="chart-canvas"></canvas>
       </div>
       <div class="no-chart-container">
-        <div class="chart-unsupported hidden alert alert-warning">
+        <div class="chart-unsupported d-none alert alert-warning">
           <i class="fa fa-warning fa-fw" aria-hidden="true"></i>
           <span>{{ _('The requested graph type combination is currently not supported. Please try with another pill combination.') }}</span>
         </div>
         <figure class="no-chart-illustration">
-          <img src="/base/images/No-chart-illustration.png" class="img-responsive" alt="Illustration image" />
+          <img src="/base/images/No-chart-illustration.png" class="img-fluid" alt="Illustration image" />
         </figure>
       </div>
     </div>

@@ -14,7 +14,7 @@ from ckanext.visualize import helpers as extension_helpers
 
 
 # core_helpers.FunctionalTestBase
-@pytest.mark.usefixtures('clean_db')
+@pytest.mark.usefixtures('with_plugins', 'clean_db')
 class TestHelpers(object):
     def test_get_color_palette(self):
         assert extension_helpers.get_color_palette() == DEFAULT_COLORS

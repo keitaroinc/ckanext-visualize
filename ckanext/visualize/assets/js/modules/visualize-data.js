@@ -24,6 +24,7 @@ ckan.module('visualize-data', function($) {
     var currentxAxis = '';
     var currentyAxis = '';
     var currentColorAttr = '';
+    var currentAggregationType = 'count';
     var chart;
     var chartData = {
       labels: [],
@@ -47,6 +48,7 @@ ckan.module('visualize-data', function($) {
     var xAxisHiddenInput = $('input[name="visualize_x_axis"]');
     var yAxisHiddenInput = $('input[name="visualize_y_axis"]');
     var colorAttrHiddenInput = $('input[name="visualize_color_attr"]');
+    var aggregationTypeHiddenInput = $('input[name="visualize_aggregation_type"]');
     var lastxAxisEvent;
     var lastyAxisEvent;
     var lastColorAttrEvent;
@@ -75,6 +77,23 @@ ckan.module('visualize-data', function($) {
     return /MSIE|Trident/.test(ua);
   }
 
+  /* Aggregated values are summed as floats, so a plain sum can end up as
+  4331.002901653001. Round the value shown on the chart to at most 2 decimals,
+  dropping trailing zeros. Non-numeric values (text/date labels) pass through. */
+  function formatChartValue(value) {
+    if (value === null || value === undefined || value === '') {
+      return value;
+    }
+
+    var num = typeof value === 'number' ? value : parseFloat(value);
+
+    if (isNaN(num) || !isFinite(num)) {
+      return value;
+    }
+
+    return String(parseFloat(num.toFixed(2)));
+  }
+
   function initChart(xAxisType) {
     var chartOptions = {
       scales: {
@@ -96,6 +115,35 @@ ckan.module('visualize-data', function($) {
       legend: {
         position: 'bottom',
         display: true
+      },
+      tooltips: {
+        callbacks: {
+          label: function(tooltipItem, data) {
+            // Scatter charts show the point as (x, y):
+            if (currentChartType === CHART_TYPES.POINT) {
+              return (
+                '(' +
+                formatChartValue(tooltipItem.xLabel) +
+                ', ' +
+                formatChartValue(tooltipItem.yLabel) +
+                ')'
+              );
+            }
+
+            var label = data.datasets[tooltipItem.datasetIndex].label || '';
+
+            if (label) {
+              label += ': ';
+            }
+
+            var value =
+              tooltipItem.value === null || tooltipItem.value === undefined
+                ? tooltipItem.yLabel
+                : tooltipItem.value;
+
+            return label + formatChartValue(value);
+          }
+        }
       }
     };
 
@@ -130,6 +178,9 @@ ckan.module('visualize-data', function($) {
     if(!currentColorAttr || (currentColorAttr && currentxAxis && !currentyAxis) || (currentColorAttr && !currentxAxis && currentyAxis)) {
       chartOptions.legend.display = false;
     }
+
+    // The size comes from .chart-container in the CSS
+    chartOptions.maintainAspectRatio = false;
 
     chart = new Chart(ctx, {
       type: currentChartType,
@@ -176,7 +227,7 @@ ckan.module('visualize-data', function($) {
   function isSupportedGraphType(xAxisType, yAxisType) {
     if (
       // Unsupported graph types
-      (xAxisType === "text" && yAxisType === "text") ||
+      (xAxisType === "text" && yAxisType === "text" && currentAggregationType === "sum") ||
       (xAxisType === ("timestamp" || "date") &&
         yAxisType === ("timestamp" || "date")) ||
       (xAxisType === "text" &&
@@ -190,9 +241,44 @@ ckan.module('visualize-data', function($) {
     } else return true;
   }
 
+  function buildAggregatedData(xValues, yValues) {
+    var uniqueLabels = getUniqueValues(xValues);
+    var dict = uniqueLabels.map(function(label) {
+      return { key: label, value: 0 };
+    });
+
+    if (currentAggregationType === 'count_unique') {
+      var valueSets = {};
+      uniqueLabels.forEach(function(label) { valueSets[label] = {}; });
+      for (var i = 0; i < xValues.length; i++) {
+        if (valueSets.hasOwnProperty(xValues[i])) {
+          valueSets[xValues[i]][yValues[i]] = true;
+        }
+      }
+      dict.forEach(function(d) {
+        d.value = Object.keys(valueSets[d.key]).length;
+      });
+    } else {
+      for (var i = 0; i < xValues.length; i++) {
+        for (var k = 0; k < dict.length; k++) {
+          if (dict[k].key === xValues[i]) {
+            if (currentAggregationType === 'sum') {
+              dict[k].value += parseFloat(yValues[i]) || 0;
+            } else {
+              dict[k].value += 1;
+            }
+            break;
+          }
+        }
+      }
+    }
+    return dict;
+  }
+
   return {
     initialize: function() {
       var resourceView = this.options.resourceView;
+      currentAggregationType = resourceView.visualize_aggregation_type || 'count';
       var resource = {
         id: this.options.resourceId,
         endpoint: this.sandbox.client.endpoint + '/api'
@@ -342,7 +428,7 @@ ckan.module('visualize-data', function($) {
         var column = item.attr('data-column');
         var columnType = item.attr('data-column-type');
         var to = $(evt.to).attr('id');
-        unsupportedContainer.addClass('hidden');
+        unsupportedContainer.addClass('d-none');
         isSupported = true;
         if(to === 'y-axis') {
           lastyAxisEvent = { item: evt.item, to: evt.to };
@@ -356,9 +442,9 @@ ckan.module('visualize-data', function($) {
         }
         isSupported = isSupportedGraphType(currentxAxisType, currentyAxisType);
         if(!isSupported) {
-          chartContainer.addClass('hidden');
-          noChartContainer.removeClass('hidden');
-          unsupportedContainer.removeClass('hidden');
+          chartContainer.addClass('d-none');
+          noChartContainer.removeClass('d-none');
+          unsupportedContainer.removeClass('d-none');
         }
         if (columns[column] && isSupported) {
           if (to === 'x-axis') {
@@ -409,24 +495,9 @@ ckan.module('visualize-data', function($) {
               });
 
               if (currentyAxis) {
-                // Extract the unique values from the x-axis column
-                var uniqueLabels = getUniqueValues(columns[currentxAxis]);
-                var dict = [];
-                for(var label in uniqueLabels) {
-                  dict.push({
-                    key: uniqueLabels[label],
-                    value: 0
-                  })
-                }
-                for (var i = 0; i < columns[currentxAxis].length; i++) {
-                  for(var k in dict) {
-                    if (dict[k].key === columns[currentxAxis][i]) {                       
-                      dict[k].value = columns[currentyAxis][i];
-                    }
-                  }   
-                }
+                var dict = buildAggregatedData(columns[currentxAxis], columns[currentyAxis]);
                 for(var k in dict) {
-                  chartData.datasets[0].data.push(dict[k].value)
+                  chartData.datasets[0].data.push(dict[k].value);
                 }
               }
 
@@ -438,8 +509,8 @@ ckan.module('visualize-data', function($) {
             chart.destroy();
             initChart(currentxAxisType);
 
-            chartContainer.removeClass('hidden');
-            noChartContainer.addClass('hidden');
+            chartContainer.removeClass('d-none');
+            noChartContainer.addClass('d-none');
 
             xAxisHiddenInput.val(currentxAxis);
           } else if (to === 'y-axis') {
@@ -485,24 +556,9 @@ ckan.module('visualize-data', function($) {
               }
             } else {
               if (currentxAxis) {
-                // Extract the unique values from the x-axis column
-                var uniqueLabels = getUniqueValues(columns[currentxAxis]);
-                var dict = [];
-                for(var label in uniqueLabels) {
-                  dict.push({
-                    key: uniqueLabels[label],
-                    value: 0
-                  })
-                }
-                for (var i = 0; i < columns[currentxAxis].length; i++) {
-                  for(var k in dict) {
-                    if (dict[k].key === columns[currentxAxis][i]) {
-                      dict[k].value = columns[currentyAxis][i];
-                    }
-                  }
-                }
+                var dict = buildAggregatedData(columns[currentxAxis], columns[currentyAxis]);
                 for(var k in dict) {
-                  chartData.datasets[0].data.push(dict[k].value)
+                  chartData.datasets[0].data.push(dict[k].value);
                 }
               }
               if (currentxAxis && lastColorAttrEvent) {
@@ -512,8 +568,8 @@ ckan.module('visualize-data', function($) {
             chart.destroy();
             initChart(currentxAxisType);
 
-            chartContainer.removeClass('hidden');
-            noChartContainer.addClass('hidden');
+            chartContainer.removeClass('d-none');
+            noChartContainer.addClass('d-none');
 
             yAxisHiddenInput.val(currentyAxis);
           } else if (to === 'color-attr') {
@@ -524,23 +580,14 @@ ckan.module('visualize-data', function($) {
               if (currentChartType === CHART_TYPES.BAR) {
                 chartData.datasets = [];
 
-                // Extract the unique values from the selected column
-                var uniqueLabels = getUniqueValues(columns[column]);
-
-                var valuesMapping = {};
-                uniqueLabels.forEach(function(label, i) {
-                  valuesMapping[label] = [];
-                });
+                var uniqueColorVals = getUniqueValues(columns[column]);
+                var uniqueXLabels = getUniqueValues(columns[currentxAxis]);
+                chartData.labels = uniqueXLabels;
 
                 var currentIndex = 0;
-
-                columns[column].forEach(function(value, i) {
-                  valuesMapping[value].push(1);
-                });
-
                 var colorsIndex = 0;
 
-                uniqueLabels.forEach(function(label, i) {
+                uniqueColorVals.forEach(function(colorVal, i) {
                   var currentColor = colorPalette[i];
 
                   if (!currentColor) {
@@ -552,10 +599,39 @@ ckan.module('visualize-data', function($) {
                       colorsIndex++;
                     }
                   }
+
+                  // Build aggregated value per X-axis group for this color value
+                  var xAggMap = {};
+                  var xUniqueSets = {};
+                  uniqueXLabels.forEach(function(xVal) {
+                    xAggMap[xVal] = 0;
+                    if (currentAggregationType === 'count_unique') xUniqueSets[xVal] = {};
+                  });
+
+                  for (var rowIdx = 0; rowIdx < columns[column].length; rowIdx++) {
+                    if (columns[column][rowIdx] === colorVal) {
+                      var xVal = columns[currentxAxis][rowIdx];
+                      var yVal = columns[currentyAxis][rowIdx];
+                      if (currentAggregationType === 'sum') {
+                        xAggMap[xVal] += parseFloat(yVal) || 0;
+                      } else if (currentAggregationType === 'count_unique') {
+                        xUniqueSets[xVal][yVal] = true;
+                      } else {
+                        xAggMap[xVal] += 1;
+                      }
+                    }
+                  }
+
+                  if (currentAggregationType === 'count_unique') {
+                    uniqueXLabels.forEach(function(xVal) {
+                      xAggMap[xVal] = Object.keys(xUniqueSets[xVal]).length;
+                    });
+                  }
+
                   chartData.datasets.push({
-                    label: label,
+                    label: colorVal,
                     backgroundColor: currentColor,
-                    data: valuesMapping[label]
+                    data: uniqueXLabels.map(function(xVal) { return xAggMap[xVal]; })
                   });
                 });
               } else if (currentChartType === CHART_TYPES.POINT) {
@@ -615,7 +691,42 @@ ckan.module('visualize-data', function($) {
                 chartData.datasets = [];
                 var uniqueLabels = getUniqueValues(columns[currentxAxis]);
                 chartData.labels = uniqueLabels;
-                var currentIndex = 0;
+
+                // Build aggregated value per X-axis group for each color value
+                var dataByColor = {};
+                var uniqueSetsByColor = {};
+                unique.forEach(function(colorVal) {
+                  dataByColor[colorVal] = {};
+                  uniqueSetsByColor[colorVal] = {};
+                });
+
+                for (var i = 0; i < columns[column].length; i++) {
+                  var colorVal = columns[column][i];
+                  var xVal = columns[currentxAxis][i];
+                  var yVal = columns[currentyAxis][i];
+
+                  if (currentAggregationType === 'count_unique') {
+                    if (!uniqueSetsByColor[colorVal][xVal]) {
+                      uniqueSetsByColor[colorVal][xVal] = {};
+                    }
+                    uniqueSetsByColor[colorVal][xVal][yVal] = true;
+                  } else if (currentAggregationType === 'sum') {
+                    dataByColor[colorVal][xVal] =
+                      (dataByColor[colorVal][xVal] || 0) + (parseFloat(yVal) || 0);
+                  } else {
+                    dataByColor[colorVal][xVal] =
+                      (dataByColor[colorVal][xVal] || 0) + 1;
+                  }
+                }
+
+                if (currentAggregationType === 'count_unique') {
+                  unique.forEach(function(colorVal) {
+                    for (var xKey in uniqueSetsByColor[colorVal]) {
+                      dataByColor[colorVal][xKey] =
+                        Object.keys(uniqueSetsByColor[colorVal][xKey]).length;
+                    }
+                  });
+                }
 
                 for (var key in columnColorsMapping) {
                   var dataset = {
@@ -625,11 +736,9 @@ ckan.module('visualize-data', function($) {
                     borderColor: columnColorsMapping[key],
                     fill: false
                   };
-                  for (var i = 0; i < uniqueLabels.length; i++) {
-                    dataset.data.push(columns[currentyAxis][currentIndex]);
-                    currentIndex++;
-                  }
-                  uniqueLabels.forEach(function(label) {});
+                  uniqueLabels.forEach(function(label) {
+                    dataset.data.push(dataByColor[key].hasOwnProperty(label) ? dataByColor[key][label] : null);
+                  });
                   chartData.datasets.push(dataset);
                 }
               }
@@ -649,7 +758,7 @@ ckan.module('visualize-data', function($) {
         var item = $(evt.item);
         var column = item.attr('data-column');
         var from = $(evt.from).attr('id');
-        unsupportedContainer.addClass('hidden');
+        unsupportedContainer.addClass('d-none');
         if (columns[column]) {
           if (from === 'x-axis') {
             chartData.labels = [];
@@ -657,8 +766,8 @@ ckan.module('visualize-data', function($) {
             currentxAxisType = null;
             currentxAxis = null;
             if (yAxisList.find('li').length === 0) {
-              chartContainer.addClass('hidden');
-              noChartContainer.removeClass('hidden');
+              chartContainer.addClass('d-none');
+              noChartContainer.removeClass('d-none');
             }
             xAxisHiddenInput.val('');
           } else if (from === 'y-axis') {
@@ -666,8 +775,8 @@ ckan.module('visualize-data', function($) {
             currentyAxisType = null;
             currentyAxis = null;
             if (xAxisList.find('li').length === 0) {
-              chartContainer.addClass('hidden');
-              noChartContainer.removeClass('hidden');
+              chartContainer.addClass('d-none');
+              noChartContainer.removeClass('d-none');
             }
             yAxisHiddenInput.val('');
           } else if (from === 'color-attr') {
@@ -705,12 +814,32 @@ ckan.module('visualize-data', function($) {
         }
       }
 
+      $('.aggregation-option').on('click', function() {
+        var newType = $(this).data('aggregation');
+        if (newType === currentAggregationType) return;
+        currentAggregationType = newType;
+        aggregationTypeHiddenInput.val(newType);
+
+        $('.aggregation-option').removeClass('active');
+        $(this).addClass('active');
+
+        if (currentxAxis && currentyAxis && currentChartType !== CHART_TYPES.POINT) {
+          chartData.labels = [];
+          chartData.datasets = [{ label: '', data: [], fill: false }];
+          onColumnAdd(lastxAxisEvent);
+        }
+      });
+
       this.drawChartFromPredefinedView(onColumnAdd);
     },
     drawChartFromPredefinedView: function(onColumnAdd) {
       var xAxisColumn = this.options.resourceView.visualize_x_axis;
       var yAxisColumn = this.options.resourceView.visualize_y_axis;
       var colorAttr = this.options.resourceView.visualize_color_attr;
+      var savedAggType = this.options.resourceView.visualize_aggregation_type || 'count';
+      aggregationTypeHiddenInput.val(savedAggType);
+      $('.aggregation-option').removeClass('active');
+      $('.aggregation-option[data-aggregation="' + savedAggType + '"]').addClass('active');
 
       if (xAxisColumn) {
         var item = $('div[data-column="' + xAxisColumn + '"]');

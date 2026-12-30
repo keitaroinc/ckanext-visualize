@@ -15,7 +15,7 @@ from ckanext.visualize.plugin import VisualizePlugin
 ignore_missing = p.toolkit.get_validator('ignore_missing')
 
 
-@pytest.mark.usefixtures('clean_db')
+@pytest.mark.usefixtures('with_plugins', 'clean_db')
 class TestVisualizeView(object):
 
     def test_info(self):
@@ -23,13 +23,14 @@ class TestVisualizeView(object):
         assert self.plugin.info() == {
             'name': 'visualize',
             'title': toolkit._('Visualize data'),
-                    'icon': 'bar-chart-o',
+                    'icon': 'chart-bar',
                     'filterable': True,
                     'iframed': False,
                     'schema': {
                         'visualize_x_axis': [ignore_missing],
                         'visualize_y_axis': [ignore_missing],
                         'visualize_color_attr': [ignore_missing],
+                        'visualize_aggregation_type': [ignore_missing],
             }
         }
 
