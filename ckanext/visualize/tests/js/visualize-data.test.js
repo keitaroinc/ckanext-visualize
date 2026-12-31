@@ -13,7 +13,7 @@ const SCRIPT = path.join(ROOT, 'assets/js/modules/visualize-data.js');
 const Chart = require(path.join(ROOT, 'assets/js/vendor/chart.bundle.js'));
 const TEMPLATE = path.join(ROOT, 'templates/snippets/visualize_view_show.html');
 
-const COLUMNS = { Region: 'text', Amount: 'numeric', Day: 'timestamp' };
+const COLUMNS = { Region: 'text', Amount: 'numeric', Day: 'timestamp', Born: 'date' };
 const ROWS = [
   { _id: 1, Region: 'North', Amount: '5', Day: '2025-01-01T00:00:00' },
   { _id: 2, Region: 'South', Amount: '7', Day: '2025-01-02T00:00:00' }
@@ -22,14 +22,15 @@ const ROWS = [
 // The real Chart.js draws on a canvas that does nothing, 1200 pixels wide
 Chart.defaults.global.responsive = false;
 Chart.defaults.global.animation = false;
-const canvas = { width: 1200, height: 500, style: {} };
+const style = { setProperty() {}, getPropertyValue() {}, getPropertyPriority() {} };
+const canvas = { width: 1200, height: 500, style };
 canvas.getContext = () => new Proxy({ canvas }, {
   get: (target, name) => target[name] ||
     (name === 'measureText' ? text => ({ width: String(text).length * 6 }) : () => {}),
 });
 
 /* The page after the module has loaded its data. */
-function openPage(rows = ROWS) {
+function openPage(rows = ROWS, aggregation = 'count') {
   let chart;
   const template = fs.readFileSync(TEMPLATE, 'utf8');
   const elements = {};
@@ -81,7 +82,7 @@ function openPage(rows = ROWS) {
   });
   module.sandbox = { client: { endpoint: '' } };
   module.options = {
-    resourceId: 'test', resourceView: {}, colorPalette: ['#332288'],
+    resourceId: 'test', resourceView: { visualize_aggregation_type: aggregation }, colorPalette: ['#332288'],
     barChartIcon: '/base/images/a.png', lineChartIcon: '/base/images/b.png',
     pointChartIcon: '/base/images/c.png'
   };
@@ -99,6 +100,14 @@ function openPage(rows = ROWS) {
       lists[zone].pop();
       dropZones[zone].onRemove({ item: pill(column), from: { attributes: { id: zone } } });
     },
+    // Per line or group of bars: [date, value] of every point that is drawn
+    drawn: () => Array.from(chart.data.datasets, (dataset, i) => chart.getDatasetMeta(i).data
+      .map((point, k) => [chart.data.labels[k], dataset.data[k], point._model])
+      .filter(([, value, model]) => value !== null && !isNaN(model.x))
+      .map(([label, value]) => [label, value])),
+    // Whether a line is interrupted by points that can't be drawn
+    interrupted: () => chart.data.datasets.some((dataset, i) =>
+      chart.getDatasetMeta(i).data.some(point => point._model.skip)),
     // The labels under the chart
     xLabels: () => chart.scales['x-axis-0']._ticksToDraw.map(tick => tick.label),
     // What the visitor sees
@@ -174,4 +183,65 @@ test('a few hours on one day are still shown as times', () => {
 test('months are still shown as before', () => {
   assert.deepStrictEqual(lineChartLabels(['2020-01-01T00:00:00', '2022-01-01T00:00:00']).slice(0, 2),
     ['Jan 2020', 'Apr 2020']);
+});
+
+/* Three days, and two rows without a date: at the start and in the middle. */
+const EMPTY_DATES = [
+  { _id: 1, Region: 'South', Amount: '100', Day: null },
+  { _id: 2, Region: 'North', Amount: '5', Day: '2025-01-01T00:00:00' },
+  { _id: 3, Region: 'North', Amount: '7', Day: '2025-01-01T00:00:00' },
+  { _id: 4, Region: 'South', Amount: '8', Day: '2025-01-02T00:00:00' },
+  { _id: 5, Region: 'North', Amount: '200', Day: null },
+  { _id: 6, Region: 'South', Amount: '9', Day: '2025-01-03T00:00:00' }
+];
+const DAYS = ['2025-01-01T00:00:00', '2025-01-02T00:00:00', '2025-01-03T00:00:00'];
+
+function chartOf(rows, aggregation, ...drops) {
+  const page = openPage(rows, aggregation);
+  drops.forEach(([column, zone]) => page.drop(column, zone));
+  return page;
+}
+const X = ['Day', 'x-axis'];
+const Y = ['Amount', 'y-axis'];
+const COLOR = ['Region', 'color-attr'];
+
+for (const [aggregation, values] of [['count', [2, 1, 1]], ['sum', [12, 8, 9]], ['count_unique', [2, 1, 1]]]) {
+  for (const drops of [[X, Y], [Y, X]]) {
+    test(`empty dates are left out, ${aggregation}, ${drops[0][0]} dropped first`, () => {
+      const page = chartOf(EMPTY_DATES, aggregation, ...drops);
+      assert.deepStrictEqual(page.xLabels(), ['Jan 1', 'Jan 2', 'Jan 3']);
+      assert.deepStrictEqual(page.drawn(), [DAYS.map((label, i) => [label, values[i]])]);
+      assert.strictEqual(page.interrupted(), false);
+    });
+  }
+}
+
+test('empty dates are left out of a line chart with colours', () => {
+  const page = chartOf(EMPTY_DATES, 'sum', X, Y, COLOR);
+  assert.deepStrictEqual(page.xLabels(), ['Jan 1', 'Jan 2', 'Jan 3']);
+  // South comes first and keeps the first colour, also when its first row has no date
+  assert.deepStrictEqual(page.drawn(), [[[DAYS[1], 8], [DAYS[2], 9]], [[DAYS[0], 12]]]);
+});
+
+test('empty dates are left out of a bar chart with colours', () => {
+  const rows = EMPTY_DATES.map(({ Day, ...row }) => ({ ...row, Born: Day && Day.slice(0, 10) }));
+  const page = chartOf(rows, 'count_unique', ['Born', 'x-axis'], ['Region', 'y-axis'], COLOR);
+  assert.deepStrictEqual(page.xLabels(), ['Jan 1', 'Jan 2', 'Jan 3']);
+  assert.deepStrictEqual(page.drawn().map(bars => bars.map(([, value]) => value)), [[0, 1, 1], [1, 0, 0]]);
+});
+
+test('empty dates do not pull older dates forward to 1970', () => {
+  const rows = EMPTY_DATES.map(row => ({ ...row, Day: row.Day && row.Day.replace('2025', '1950') }));
+  assert.deepStrictEqual(chartOf(rows, 'count', X, Y).xLabels(), ['Jan 1', 'Jan 2', 'Jan 3']);
+});
+
+test('a column with only empty dates does not break the page', () => {
+  const page = chartOf(EMPTY_DATES.map(row => ({ ...row, Day: null })), 'count', X, Y);
+  assert.deepStrictEqual(page.drawn(), [[]]);
+});
+
+test('empty values of a text column are still shown', () => {
+  const rows = EMPTY_DATES.map((row, i) => (i ? row : { ...row, Region: null }));
+  const page = chartOf(rows, 'count', ['Region', 'x-axis'], Y);
+  assert.deepStrictEqual(page.drawn(), [[[null, 1], ['North', 3], ['South', 2]]]);
 });
