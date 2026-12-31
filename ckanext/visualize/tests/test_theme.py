@@ -8,6 +8,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 import ckanext.visualize
+from ckan.lib.extract import extract_ckan
 from ckan.plugins import toolkit
 from ckan.tests import factories, helpers
 from ckanext.visualize.tests.test_blueprints import sysadmin_headers
@@ -112,8 +113,28 @@ class TestAdminPage(object):
         return BeautifulSoup(response.body, 'html.parser').find(
             'form', enctype='multipart/form-data')
 
+    @pytest.fixture
+    def sidebar(self, app):
+        url = toolkit.url_for('admin_visualize.visualize_data')
+        response = app.get(url, headers=sysadmin_headers())
+        return BeautifulSoup(response.body, 'html.parser').select_one('.module-narrow')
+
     def test_no_classes_of_bootstrap_3(self, form):
         assert_bootstrap_5(form)
+
+    def test_sidebar_explains_the_options(self, sidebar):
+        names = [name.text for name in sidebar.select('.module-content p strong')]
+
+        assert names == ['Chart Colors:', 'Chart Icons:', 'Reset:']
+
+    def test_sidebar_can_be_translated(self, sidebar):
+        path = os.path.join(EXTENSION, 'templates', 'admin', 'visualize_data.html')
+        with open(path, 'rb') as f:
+            messages = [message for _, _, message, _ in extract_ckan(f, ['_'], [], options={})]
+        texts = [text.rstrip(':') for text in sidebar.stripped_strings]
+
+        assert texts
+        assert [text for text in texts if text not in messages] == []
 
     @pytest.mark.parametrize('script', ['add', 'remove', 'reset'])
     def test_scripts_use_the_label_class_of_the_page(self, form, script):

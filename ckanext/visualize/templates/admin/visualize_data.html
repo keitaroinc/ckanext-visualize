@@ -159,7 +159,12 @@ https://opensource.org/licenses/MIT.
   </h2>
   <div class="module-content">
     {% block admin_form_help %}
-    <span>Help tips for options go here</span>
+    <p><strong>{{ _('Chart Colors') }}:</strong>
+      {{ _('The colors used in the charts, in this order. Charts that are already saved use them too.') }}</p>
+    <p><strong>{{ _('Chart Icons') }}:</strong>
+      {{ _('The icon shown next to each type of chart. Upload a PNG or JPEG file, or link to an image.') }}</p>
+    <p><strong>{{ _('Reset') }}:</strong>
+      {{ _('Brings back the default colors and icons.') }}</p>
     {% endblock %}
   </div>
 </div>
