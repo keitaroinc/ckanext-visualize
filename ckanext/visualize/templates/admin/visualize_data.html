@@ -24,6 +24,7 @@ https://opensource.org/licenses/MIT.
 {% block primary_content_inner %}
 <form method="post" action="{{ action_url }}" enctype="multipart/form-data" novalidate>
   {{ h.csrf_input() }}
+  {{ form.errors(error_summary) }}
   <h5 for="color-pallete">Chart Colors:</h5>
   <div class="card panel-colors">
     <div class="card-body">
@@ -158,7 +159,12 @@ https://opensource.org/licenses/MIT.
   </h2>
   <div class="module-content">
     {% block admin_form_help %}
-    <span>Help tips for options go here</span>
+    <p><strong>{{ _('Chart Colors') }}:</strong>
+      {{ _('The colors used in the charts, in this order. Charts that are already saved use them too.') }}</p>
+    <p><strong>{{ _('Chart Icons') }}:</strong>
+      {{ _('The icon shown next to each type of chart. Upload a PNG or JPEG file, or link to an image.') }}</p>
+    <p><strong>{{ _('Reset') }}:</strong>
+      {{ _('Brings back the default colors and icons.') }}</p>
     {% endblock %}
   </div>
 </div>

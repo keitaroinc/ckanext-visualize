@@ -15,6 +15,7 @@ ckan.module('visualize-chart-type', function($) {
       var chartUpload = this.el.find(
         'input[name="' + chartType + '_chart_upload"]'
       );
+      chartUpload.attr('accept', 'image/png,image/jpeg');
       $(chartUpload).on('change', function(e) {
         var input = this;
         var url = $(this).val();
@@ -22,7 +23,7 @@ ckan.module('visualize-chart-type', function($) {
         if (
           input.files &&
           input.files[0] &&
-          (ext == 'svg' || ext == 'png' || ext == 'jpeg' || ext == 'jpg')
+          (ext == 'png' || ext == 'jpeg' || ext == 'jpg')
         ) {
           var reader = new FileReader();
           var img = $('#' + chartType + '-chart-icon').find('img');
@@ -32,7 +33,7 @@ ckan.module('visualize-chart-type', function($) {
           };
           reader.readAsDataURL(input.files[0]);
         } else {
-          alert('You must provide an image in SVG, PNG, JPG or JPEG format.');
+          alert('You must provide an image in PNG or JPEG format.');
         }
       });
     }

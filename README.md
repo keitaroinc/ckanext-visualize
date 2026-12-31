@@ -133,12 +133,14 @@ To run the tests and produce a coverage report, first make sure you have
 
 The JavaScript tests only need Node.js (tested with version 22), no npm packages:
 
-    node --test ckanext/visualize/tests/js/visualize-data.test.js
+    node --test ckanext/visualize/tests/js/*.test.js
 
 
 ## Chart icons
 
 The default icons that are used for the types of chart are taken from [The R Graph Gallery](https://www.r-graph-gallery.com).
+
+A sysadmin can upload other icons on the configuration page, as PNG or JPEG files. SVG files are refused, because they can contain scripts. The files are stored under `ckan.storage_path`, and `ckan.max_image_size` limits their size.
 
 
 ## Illustration

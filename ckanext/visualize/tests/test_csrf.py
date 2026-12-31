@@ -65,8 +65,6 @@ class TestAdminPageWithCsrfProtection(object):
 
         assert response.status_code == 400
 
-    @pytest.mark.xfail(raises=TypeError, strict=True,
-                       reason='Reset fails on CKAN 2.10+: str is not a valid validator')
     def test_reset_is_accepted(self, browser):
         """ CKAN's confirm-action module posts to the link, with the token of the page. """
         page = read(browser.get(url_for('admin_visualize.visualize_data')))

@@ -1,4 +1,4 @@
 include README.md
 include LICENSE
 include requirements.txt
-recursive-include ckanext/visualize *.html *.json *.js *.less *.css *.mo *.yml *.png
+recursive-include ckanext/visualize *.html *.json *.js *.less *.css *.mo *.yml *.yaml *.png *.jpg

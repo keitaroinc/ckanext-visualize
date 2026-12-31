@@ -94,6 +94,26 @@ ckan.module('visualize-data', function($) {
     return String(parseFloat(num.toFixed(2)));
   }
 
+  /* The values on the x-axis. Rows without a date have no place on a time axis,
+  Chart.js would draw it from 1970 for them. */
+  function getxAxisLabels() {
+    var labels = getUniqueValues(columns[currentxAxis]);
+    if (currentxAxisType !== 'timestamp' && currentxAxisType !== 'date') {
+      return labels;
+    }
+    return labels.filter(function(label) {
+      return label !== null;
+    });
+  }
+
+  /* A day without a time is 2025-01-01 in a date column and 2025-01-01T00:00:00
+  in a timestamp column, or 2025-01-01T00:00:00.000 from CKAN 2.12. */
+  function hasTimeOfDay(values) {
+    return values.some(function(value) {
+      return !/^\d{4}-\d{2}-\d{2}(T00:00:00(\.0+)?)?$/.test(value);
+    });
+  }
+
   function initChart(xAxisType) {
     var chartOptions = {
       scales: {
@@ -153,6 +173,10 @@ ckan.module('visualize-data', function($) {
         chartOptions.scales.xAxes = [
           {
             type: "time",
+            time: {
+              // Chart.js shows only the hour, also when the data covers several days
+              displayFormats: { hour: 'MMM D, hA' }
+            },
             ticks: {
               maxTicksLimit: 8,
               maxRotation: 0,
@@ -160,6 +184,9 @@ ckan.module('visualize-data', function($) {
             }
           }
         ]
+        if (!hasTimeOfDay(getxAxisLabels())) {
+          chartOptions.scales.xAxes[0].time.minUnit = 'day';
+        }
         // If viewing on a phone, place less ticks on the axis:
         if ($(document).width() < 500) {
           chartOptions.scales.xAxes[0].ticks.maxTicksLimit = 4
@@ -242,7 +269,7 @@ ckan.module('visualize-data', function($) {
   }
 
   function buildAggregatedData(xValues, yValues) {
-    var uniqueLabels = getUniqueValues(xValues);
+    var uniqueLabels = getxAxisLabels();
     var dict = uniqueLabels.map(function(label) {
       return { key: label, value: 0 };
     });
@@ -488,9 +515,7 @@ ckan.module('visualize-data', function($) {
                 });
               }
             } else {
-              // Extract the unique values from the selected column
-              var unique = getUniqueValues(columns[column]);
-              $.each(unique, function(i, item) {
+              $.each(getxAxisLabels(), function(i, item) {
                 chartData.labels.push(item);
               });
 
@@ -581,7 +606,7 @@ ckan.module('visualize-data', function($) {
                 chartData.datasets = [];
 
                 var uniqueColorVals = getUniqueValues(columns[column]);
-                var uniqueXLabels = getUniqueValues(columns[currentxAxis]);
+                var uniqueXLabels = getxAxisLabels();
                 chartData.labels = uniqueXLabels;
 
                 var currentIndex = 0;
@@ -612,6 +637,7 @@ ckan.module('visualize-data', function($) {
                     if (columns[column][rowIdx] === colorVal) {
                       var xVal = columns[currentxAxis][rowIdx];
                       var yVal = columns[currentyAxis][rowIdx];
+                      if (!xAggMap.hasOwnProperty(xVal)) continue;
                       if (currentAggregationType === 'sum') {
                         xAggMap[xVal] += parseFloat(yVal) || 0;
                       } else if (currentAggregationType === 'count_unique') {
@@ -689,7 +715,7 @@ ckan.module('visualize-data', function($) {
                 });
 
                 chartData.datasets = [];
-                var uniqueLabels = getUniqueValues(columns[currentxAxis]);
+                var uniqueLabels = getxAxisLabels();
                 chartData.labels = uniqueLabels;
 
                 // Build aggregated value per X-axis group for each color value

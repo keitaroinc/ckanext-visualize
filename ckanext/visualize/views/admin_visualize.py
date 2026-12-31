@@ -9,6 +9,7 @@ https://opensource.org/licenses/MIT.
 """
 
 import json
+import os
 from natsort import natsorted
 
 from werkzeug.datastructures import FileStorage as FlaskFileStorage
@@ -31,6 +32,8 @@ from ckanext.visualize.default_color_palette import DEFAULT_COLORS
 tuplize_dict = logic.tuplize_dict
 clean_dict = logic.clean_dict
 parse_params = logic.parse_params
+
+CHART_TYPES = ('bar', 'line', 'point')
 
 admin_visualize = Blueprint(u'admin_visualize', __name__, url_prefix=u'/ckan-admin')
 
@@ -60,28 +63,12 @@ def visualize_data():
                 color[key] = data_dict.get(key)
                 colors.append(color)
 
-        bar_image_url = _upload_chart_icon('bar', data_dict)
-        line_image_url = _upload_chart_icon('line', data_dict)
-        point_image_url = _upload_chart_icon('point', data_dict)
+        icons, errors = _save_chart_icons(data_dict)
+        if errors:
+            return _render_page(colors, errors)
 
-        if bar_image_url is None or bar_image_url == '':
-            bar_image_url = config.get(
-                'bar_chart_icon') or '/base/images/Bar-symbol.png'
-
-        if line_image_url is None or line_image_url == '':
-            line_image_url = config.get(
-                'line_chart_icon') or '/base/images/Line-symbol.png'
-
-        if point_image_url is None or point_image_url == '':
-            point_image_url = config.get(
-                'point_chart_icon') or '/base/images/Point-symbol.png'
-
-        data_dict = {
-            'visualize_colors': json.dumps(colors),
-            'bar_chart_icon': bar_image_url,
-            'line_chart_icon': line_image_url,
-            'point_chart_icon': point_image_url,
-        }
+        data_dict = dict(icons, visualize_colors=json.dumps(colors))
+        get_action('config_option_update')({}, data_dict)
         h.flash_success(_('Successfully updated.'))
         return redirect_to('admin_visualize.visualize_data')
     elif request.method == 'POST' and request.args.get('reset') == 'true':
@@ -113,32 +100,82 @@ def visualize_data():
     else:
         visualize_colors = json.loads(config.get('visualize_colors'))
 
-    vars = {
-        'data': {
-            'visualize_colors': visualize_colors,
-            'bar_chart_icon': config.get('bar_chart_icon'),
-            'line_chart_icon': config.get('line_chart_icon'),
-            'point_chart_icon': config.get('point_chart_icon'),
-        },
-        'errors': {}
-    }
-    return render('admin/visualize_data.html', extra_vars=vars)
+    return _render_page(visualize_colors)
 
 
-def _upload_chart_icon(chart_type, data):
-    if '{0}_chart_upload'.format(chart_type) in data:
-        image_upload = data.get('{0}_chart_upload'.format(chart_type))
+def _render_page(visualize_colors, error_summary=None):
+    data = {'visualize_colors': visualize_colors}
+    for chart_type in CHART_TYPES:
+        name = '{0}_chart_icon'.format(chart_type)
+        data[name] = config.get(name)
 
-        if isinstance(image_upload, FlaskFileStorage):
-            upload = uploader.get_uploader(
-                'chart_icons', data.get('{0}_chart'.format(chart_type)))
-            upload.update_data_dict(
-                data, '{0}_chart'.format(chart_type), '{0}_chart_upload'.format(chart_type),
-                '{0}_chart_clear_upload'.format(chart_type))
-            upload.upload(uploader.get_max_image_size())
-            return upload.filename
-        else:
-            return data.get('{0}_chart'.format(chart_type))
+    return render('admin/visualize_data.html', extra_vars={
+        'data': data,
+        'error_summary': error_summary or {},
+    })
+
+
+def _save_chart_icons(data):
+    """ Stores the uploaded icons.
+
+    All files are checked before the first one is stored, because storing a new
+    icon also deletes the previous one.
+
+    :returns: The settings of the three icons, and the errors per icon
+    :rtype: tuple """
+
+    uploads = {}
+    errors = {}
+
+    for step in (_check_chart_icon, _store_chart_icon):
+        for chart_type in CHART_TYPES:
+            try:
+                step(chart_type, data, uploads)
+            except logic.ValidationError as error:
+                label = '{0} Chart Icon'.format(chart_type.capitalize())
+                errors[label] = ' '.join(sum(error.error_dict.values(), []))
+        if errors:
+            return {}, errors
+
+    icons = {}
+    for chart_type in CHART_TYPES:
+        name = '{0}_chart_icon'.format(chart_type)
+        icons[name] = (data.get('{0}_chart'.format(chart_type)) or config.get(name) or
+                       '/base/images/{0}-symbol.png'.format(chart_type.capitalize()))
+    return icons, {}
+
+
+def _check_chart_icon(chart_type, data, uploads):
+    field = '{0}_chart'.format(chart_type)
+    image = data.get(field + '_upload')
+
+    # Browsers always send the file field, without a filename if no file was chosen
+    if not isinstance(image, FlaskFileStorage) or not image.filename:
+        return
+
+    # The previous icon is deleted when the new one is stored, if it was uploaded too
+    previous = config.get(field + '_icon') or ''
+    if previous.startswith(('http', '/')):
+        previous = ''
+
+    # CKAN checks the name, the declared type and the content of the file here
+    upload = uploader.get_uploader('chart_icons', previous)
+    upload.update_data_dict(data, field, field + '_upload', field + '_clear_upload')
+    if not upload.filename:
+        raise logic.ValidationError({field: [_('File uploads are not enabled')]})
+
+    image.stream.seek(0, os.SEEK_END)
+    size = image.stream.tell()
+    image.stream.seek(0)
+    if size > uploader.get_max_image_size() * uploader.MB:
+        raise logic.ValidationError({field: [_('File upload too large')]})
+
+    uploads[chart_type] = upload
+
+
+def _store_chart_icon(chart_type, data, uploads):
+    if chart_type in uploads:
+        uploads[chart_type].upload(uploader.get_max_image_size())
 
 
 admin_visualize.add_url_rule(u'/visualize_data',
